@@ -55,7 +55,22 @@ export async function apiPost(service: string, method: string, params: Record<st
     },
     body: JSON.stringify({ method, params }),
   });
-  return response.json();
+
+  const body = await response.text().catch(() => "");
+  let json: unknown;
+  try { json = JSON.parse(body); } catch {
+    throw new Error(`HTTP ${response.status}: невалидный JSON. ${body.slice(0, 500)}`);
+  }
+
+  // Яндекс.Директ возвращает ошибку в JSON body с HTTP 200
+  const err = (json as Record<string, unknown>)?.error;
+  if (err) {
+    const detail = (err as Record<string, unknown>)?.error_detail ?? "";
+    const code = (err as Record<string, unknown>)?.error_code ?? "";
+    throw new Error(`API error [${code}]: ${detail}`);
+  }
+
+  return json;
 }
 
 export async function apiReport(params: Record<string, unknown>): Promise<string> {
@@ -68,7 +83,23 @@ export async function apiReport(params: Record<string, unknown>): Promise<string
       processingMode: "auto",
       returnMoneyInMicros: "false",
     },
-    body: JSON.stringify({ params }),
+    body: JSON.stringify({ params: { ...params, IncludeVAT: params.IncludeVAT ?? "YES", IncludeDiscount: params.IncludeDiscount ?? "NO" } }),
   });
-  return response.text();
+
+  const body = await response.text();
+  // Отчёты могут возвращать JSON-ошибку
+  if (body.startsWith("{")) {
+    try {
+      const json = JSON.parse(body);
+      if (json.error) {
+        const detail = json.error.error_detail ?? "";
+        const code = json.error.error_code ?? "";
+        throw new Error(`Report API error [${code}]: ${detail}`);
+      }
+    } catch (e) {
+      // Если не JSON - это нормальный TSV отчёт
+      if (!(e instanceof SyntaxError)) throw e;
+    }
+  }
+  return body;
 }

@@ -40,14 +40,14 @@ describe("list_campaigns", () => {
     expect(result.result.Campaigns[0].Id).toBe(1);
   });
 
-  it("passes status filter", async () => {
+  it("passes state filter", async () => {
     const { handleListCampaigns } = await import("../tools/campaigns.js");
     mockFetch.mockResolvedValueOnce(mockOk({ result: { Campaigns: [] } }));
 
-    await handleListCampaigns({ status: "DRAFT" });
+    await handleListCampaigns({ state: ["ON"] });
 
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-    expect(body.params.SelectionCriteria.Statuses).toEqual(["DRAFT"]);
+    expect(body.params.SelectionCriteria.States).toEqual(["ON"]);
   });
 });
 
@@ -80,16 +80,15 @@ describe("create_campaign", () => {
 
     const result = JSON.parse(await handleCreateCampaign({
       name: "New Campaign",
-      type: "TEXT_CAMPAIGN",
       start_date: "2026-04-01",
-      daily_budget: 5000000,
+      weekly_budget: 5000,
     }));
     expect(result.result.AddResults[0].Id).toBe(100);
 
     const body = JSON.parse(mockFetch.mock.calls[0][1].body);
     expect(body.method).toBe("add");
     expect(body.params.Campaigns[0].Name).toBe("New Campaign");
-    expect(body.params.Campaigns[0].DailyBudget.Amount).toBe(5000000);
+    expect(body.params.Campaigns[0].TextCampaign.BiddingStrategy.Search.WbMaximumConversionRate.WeeklySpendLimit).toBe(5000000000);
   });
 });
 
